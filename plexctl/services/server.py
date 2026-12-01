@@ -625,7 +625,7 @@ class ServerService:
         return [_plex_item_to_metadata(item) for item in items]
 
     def recently_added(
-        self, section_key: int | None = None, maxresults: int = 50, libtype: str | None = None
+        self, section_key: int | None = None, maxresults: int = 10, libtype: str | None = None
     ) -> list[MediaMetadata]:
         """Fetch recently added items.
 
@@ -647,6 +647,7 @@ class ServerService:
             items = section.recentlyAdded(maxresults, **kwargs)
         else:
             items = server.library.recentlyAdded()
+            items = items[:maxresults]
 
         if not items:
             return []

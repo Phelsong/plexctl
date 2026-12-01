@@ -12,18 +12,9 @@ from rich.console import Console
 from rich.table import Table
 
 from plexctl.client import PlexClient
-from plexctl.commands._helpers import (
-    output_csv,
-    print_result,
-    require_confirm,
-    run_ingest,
-)
+from plexctl.commands._helpers import output_csv, print_result, require_confirm, run_ingest
 from plexctl.config import load_config
-from plexctl.converters import (
-    media_metadata_to_csv,
-    search_result_to_csv,
-    subtitle_stream_to_csv,
-)
+from plexctl.converters import media_metadata_to_csv, search_result_to_csv, subtitle_stream_to_csv
 from plexctl.models import MetadataEdit
 from plexctl.options import CsvFlag, OutputFile
 from plexctl.services.fixes import FixService

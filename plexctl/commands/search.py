@@ -17,11 +17,7 @@ from rich.table import Table
 from plexctl.client import PlexClient
 from plexctl.commands._helpers import media_results_table, output_csv
 from plexctl.config import load_config
-from plexctl.converters import (
-    media_metadata_to_csv,
-    search_result_to_csv,
-    similar_media_to_csv,
-)
+from plexctl.converters import media_metadata_to_csv, search_result_to_csv, similar_media_to_csv
 from plexctl.models import MediaType
 from plexctl.options import CsvFlag, OutputFile
 from plexctl.services.metadata import MetadataService

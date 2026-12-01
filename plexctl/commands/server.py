@@ -39,11 +39,7 @@ from plexctl.models import PlaybackSession, ResourceStats
 from plexctl.options import CsvFlag, OutputFile
 from plexctl.services.server import ServerService, parse_duration
 from plexctl.services.users import UserService
-from plexctl.utils.live import (
-    DEFAULT_DASHBOARD_INTERVAL,
-    poll_dashboard,
-    stream_table,
-)
+from plexctl.utils.live import DEFAULT_DASHBOARD_INTERVAL, poll_dashboard, stream_table
 
 server_app = typer.Typer(
     name="server", help="Plex server administration and playback commands.", no_args_is_help=True
@@ -716,7 +712,7 @@ def live_dashboard(
         "--interval",
         "-i",
         help="Seconds between dashboard refreshes.",
-    ),
+    )
 ) -> None:
     """Live combined dashboard: active streams plus server resources.
 
@@ -758,9 +754,7 @@ def live_dashboard(
         layout.split_column(
             Layout(
                 Panel(
-                    streams_view,
-                    title=f"Active Streams ({len(sessions)})",
-                    border_style="dim",
+                    streams_view, title=f"Active Streams ({len(sessions)})", border_style="dim"
                 ),
                 name="streams",
             ),
