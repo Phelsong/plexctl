@@ -14,24 +14,13 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from plexctl.models import MediaType, SearchResult, SimilarMedia
+from plexctl.models import MediaType, MetadataType, SearchResult, SimilarMedia
 
 if TYPE_CHECKING:
     from plexctl.client import PlexClient
 
 logger = logging.getLogger(__name__)
 
-# Plex media type codes for the type= query parameter
-_TYPE_MAP: dict[str, str] = {
-    "movie": "1",
-    "show": "2",
-    "season": "3",
-    "episode": "4",
-    "artist": "5",
-    "album": "6",
-    "track": "7",
-    "photo": "8",
-}
 
 # Plex sort order codes
 _SORT_MAP: dict[str, str] = {
@@ -169,7 +158,10 @@ class SearchService:
 
         params: dict[str, Any] = {"query": query}
         if media_type:
-            type_code = _TYPE_MAP.get(media_type.lower(), media_type)
+            type_code = MetadataType.get(media_type.lower())
+            if type_code is None:
+                print("invalid library type")
+                return []
             params["type"] = type_code
         if section is not None:
             params["sectionId"] = str(section)
@@ -200,6 +192,7 @@ class SearchService:
 
         return results
 
+    # ----------------
     def search_by_actor(self, actor_name: str, media_type: str = "movie") -> list[SearchResult]:
         """Search for media featuring a specific actor.
 
@@ -217,13 +210,48 @@ class SearchService:
 
         http = PlexHTTPClient(self._client)
 
-        type_code = _TYPE_MAP.get(media_type.lower(), "1")
+        type_code = MetadataType.get(media_type.lower())
+        if type_code is None:
+            print("invalid library type")
+            return []
         params: dict[str, Any] = {"type": type_code, "actor": actor_name}
 
         data = http.get("/library/all", params=params)
 
         return self._parse_library_response(data)
 
+    # ------------------------
+    def search_by_artist(
+        self, artist_name: str, media_type: str = "artist"
+    ) -> list[SearchResult]:
+        """Search for media featuring a specific artist.
+
+        Args:
+            artist_name: Name of the artist to search for.
+            media_type: Media type filter ('artist').
+
+        Returns:
+            List of matching SearchResult items.
+        """
+        if not artist_name:
+            return []
+
+        from plexctl.client import PlexHTTPClient
+
+        http = PlexHTTPClient(self._client)
+
+        type_code = MetadataType.get(media_type.lower())
+        if type_code is None:
+            print("invalid library type")
+            return []
+        params: dict[str, Any] = {"type": type_code, "title": artist_name}
+
+        data = http.get("/library/all", params=params)
+        print(type_code)
+
+        return self._parse_library_response(data)
+
+    # -------------------------
     def search_by_director(
         self, director_name: str, media_type: str = "movie"
     ) -> list[SearchResult]:
@@ -243,7 +271,10 @@ class SearchService:
 
         http = PlexHTTPClient(self._client)
 
-        type_code = _TYPE_MAP.get(media_type.lower(), "1")
+        type_code = MetadataType.get(media_type.lower())
+        if type_code is None:
+            print("invalid library type")
+            return []
         params: dict[str, Any] = {"type": type_code, "director": director_name}
 
         data = http.get("/library/all", params=params)
@@ -272,7 +303,10 @@ class SearchService:
 
         params: dict[str, Any] = {"title": query}
         if media_type:
-            type_code = _TYPE_MAP.get(media_type.lower(), media_type)
+            type_code = MetadataType.get(media_type.lower())
+            if type_code is None:
+                print("invalid library type")
+                return []
             params["type"] = type_code
         if section is not None:
             params["sectionId"] = str(section)
@@ -301,7 +335,10 @@ class SearchService:
 
         params: dict[str, Any] = {"year": str(year)}
         if media_type:
-            type_code = _TYPE_MAP.get(media_type.lower(), media_type)
+            type_code = MetadataType.get(media_type.lower())
+            if type_code is None:
+                print("invalid library type")
+                return []
             params["type"] = type_code
 
         data = http.get("/library/all", params=params)
@@ -327,7 +364,10 @@ class SearchService:
 
         params: dict[str, Any] = {"genre": genre}
         if media_type:
-            type_code = _TYPE_MAP.get(media_type.lower(), media_type)
+            type_code = MetadataType.get(media_type.lower())
+            if type_code is None:
+                print("invalid library type")
+                return []
             params["type"] = type_code
 
         data = http.get("/library/all", params=params)
@@ -401,7 +441,10 @@ class SearchService:
         http = PlexHTTPClient(self._client)
 
         params: dict[str, Any] = {"query": query}
-        type_code = _TYPE_MAP.get(media_type.lower(), "1")
+        type_code = MetadataType.get(media_type.lower())
+        if type_code is None:
+            print("invalid library type")
+            return []
         params["type"] = type_code
 
         if year:

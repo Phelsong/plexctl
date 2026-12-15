@@ -442,6 +442,7 @@ Search Plex for media by title, people, genre, year, and more.
 - **`search media`** — Search for media by title.
 - **`search advanced`** — Advanced search with multiple filters.
 - **`search actor`** — Search for media featuring a specific actor.
+- **`search artist`** — Search for media featuring a specific artist.
 - **`search director`** — Search for media directed by a specific director.
 - **`search genre`** — Search for media by genre.
 - **`search title`** — Search for media by title filter.
@@ -624,9 +625,11 @@ Query Shoko Server for anime metadata and file information.
 
 - **`repl`** — Start an interactive REPL for running plexctl commands.
 - **`help`** — Show help for plexctl or a specific command.
+- **`pin`** — Pin the last command's output, reprinted after every command.
+- **`unpin`** — Clear the pinned table.
 
 ---
-*Total active commands: 139*
+*Total active commands: 142*
 
 
 <!-- END COMMAND TREE -->

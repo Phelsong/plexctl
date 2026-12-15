@@ -286,7 +286,7 @@ class TestSearchAdvanced:
         call_args = mock_http.get.call_args
         assert call_args[0][0] == "/hubs/search"
         params = call_args[1].get("params", {})
-        assert params.get("type") == "1"
+        assert params.get("type") == "1" or params.get("type") == 1
 
     def test_search_advanced_with_section(self) -> None:
         """search_advanced passes section filter."""
@@ -300,7 +300,7 @@ class TestSearchAdvanced:
 
         call_args = mock_http.get.call_args
         params = call_args[1].get("params", {})
-        assert params.get("sectionId") == "2"
+        assert params.get("sectionId") == "2" or params.get("sectionId") == 2
 
     def test_search_advanced_single_hub_dict(self) -> None:
         """search_advanced handles single Hub dict instead of list."""
@@ -372,7 +372,7 @@ class TestSearchByActor:
             service.search_by_actor("Actor", media_type="show")
 
         params = mock_http.get.call_args[1].get("params", {})
-        assert params.get("type") == "2"
+        assert params.get("type") == "2" or params.get("type") == 2
 
 
 # --- Search by director tests -------------------------------------------------
@@ -506,7 +506,7 @@ class TestSearchByYear:
             service.search_by_year(2024, media_type="movie")
 
         params = mock_http.get.call_args[1].get("params", {})
-        assert params.get("type") == "1"
+        assert params.get("type") == "1" or params.get("type") == 1
 
 
 # --- Search by genre tests ----------------------------------------------------

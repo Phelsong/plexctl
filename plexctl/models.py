@@ -32,8 +32,11 @@ class MediaType(StrEnum):
     ALBUM = "album"
     TRACK = "track"
     COLLECTION = "collection"
-    PLAYLIST = "playlist"
     MEDIATAG = "mediaTag"
+    CLIP = "clip"
+    PHOTOALBUM = "photoalbum"
+    PLAYLIST = "playlist"
+    PLAYLISTFOLDER = "playlistfolder"
     # List of Metadata Subtypes
     PHOTO = "photo"
     PODCAST = "podcast"
@@ -71,7 +74,6 @@ class MediaType(StrEnum):
 
 
 class MetadataType(IntEnum):
-    track = 0
     movie = 1
     show = 2
     season = 3
@@ -80,12 +82,17 @@ class MetadataType(IntEnum):
     person = 7
     artist = 8
     album = 9
+    track = 10
     clip = 12
     photo = 13
     photoalbum = 14
     playlist = 15
     playlistfolder = 16
     collection = 18
+
+    @classmethod
+    def get(cls, key) -> int | None:
+        return next((member for member in cls if member.name == key), None)
 
 
 def plex_media_types() -> tuple[type[object], ...]:

@@ -173,6 +173,37 @@ def search_by_actor(
     console.print(f"[dim]Found {len(results)} results[/dim]")
 
 
+# ---------------------------------------
+
+
+@search_app.command("artist")
+def search_by_artist(
+    artist: str = typer.Argument(help="Artist name to search for"),
+    type: str = typer.Option("artist", "--type", "-t", help="Media type (artist or album)"),
+    csv_output: CsvFlag = False,
+    output: OutputFile = None,
+) -> None:
+    """Search for media featuring a specific artist.
+
+    Example:
+        plexctl search artist "Taylor Swift"
+        plexctl search artist "Eminem" --type album
+    """
+    service = _get_search_service()
+    results = service.search_by_artist(artist, media_type=type)
+
+    if not results:
+        console.print(f"[yellow]No results found[/yellow]")
+        return
+
+    if output_csv(results, search_result_to_csv, csv_output, output):
+        return
+
+    table = media_results_table(f"Artist: {artist}", results)
+    console.print(table)
+    console.print(f"[dim]Found {len(results)} results[/dim]")
+
+
 # --- Search by director (from search.py) ------------------------------------
 
 
