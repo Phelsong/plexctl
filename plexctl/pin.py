@@ -27,6 +27,7 @@ never replayed — ``pin`` refuses them with a clear error instead.
 from __future__ import annotations
 
 import csv
+import importlib
 import io
 import json
 import os
@@ -211,6 +212,27 @@ def print_pin() -> None:
 # --- Source labelling --------------------------------------------------------
 
 
+def _current_context() -> Any | None:
+    """Return the Click context of the running Typer app, or None.
+
+    Recent Typer releases vendor their own copy of click (``typer._click``),
+    so a Typer-managed CLI's context is invisible to the standalone
+    ``click`` package (different module = different ContextVars). Resolve
+    whichever module owns the running context, trying Typer's vendored
+    copy first and falling back to standalone click on older Typer.
+    """
+    for module_name in ("typer._click.globals", "click"):
+        try:
+            module = importlib.import_module(module_name)
+        except ImportError:
+            continue
+        try:
+            return module.get_current_context()
+        except RuntimeError:
+            continue
+    return None
+
+
 def command_source() -> str:
     """Return a human-readable label for the command currently running.
 
@@ -223,12 +245,7 @@ def command_source() -> str:
         "plexctl library list"
         "plexctl server info"
     """
-    try:
-        import click
-
-        ctx: Any = click.get_current_context()
-    except (ImportError, RuntimeError):
-        ctx = None
+    ctx: Any = _current_context()
 
     if ctx is not None:
         names: list[str] = []
@@ -353,15 +370,19 @@ def _leaf_supports_csv(app: typer.Typer, args: list[str]) -> str | None:
     Returns None when the resolved leaf command supports ``--csv``;
     otherwise returns a short reason phrase (usable mid-sentence).
     """
-    import click
     from typer.main import get_command
 
     try:
         command: Any = get_command(app)
         for token in args:
-            if not isinstance(command, click.Group):
+            # Structural check instead of isinstance(click.Group): recent
+            # Typer vendors its own click, so its groups are not instances
+            # of the standalone package's Group class. Any group exposes a
+            # dict of subcommands.
+            subcommands = getattr(command, "commands", None)
+            if not isinstance(subcommands, dict):
                 break
-            command = command.commands.get(token)
+            command = subcommands.get(token)
             if command is None:
                 break
     except Exception:
@@ -537,12 +558,7 @@ def _reprint_pin(*results: Any, **kwargs: Any) -> None:
     sets PLEXCTL_NO_REPRINT and skips everything entirely: its prints and
     its recording must stay out of the user's terminal and history.
     """
-    try:
-        import click
-
-        ctx = click.get_current_context()
-    except RuntimeError:
-        ctx = None
+    ctx = _current_context()
     root = ctx.find_root() if ctx is not None else None
     if getattr(root, "invoked_subcommand", None) == "repl":
         return

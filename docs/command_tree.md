@@ -71,7 +71,8 @@ Manage Plex library sections and collections.
 - **`library collections`** — Manage Plex collections.
   - **`library collections list`** — List all collections, optionally filtered by section.
   - **`library collections get`** — Get detailed metadata for a collection.
-  - **`library collections update`** — Update a collection's metadata.
+  - **`library collections create`** — Create a new (regular or smart) collection in a library section.
+  - **`library collections update`** — Update a collection's metadata (and/or a smart collection's filter).
   - **`library collections delete`** — Delete a collection permanently.
   - **`library collections add`** — Add items to a collection.
   - **`library collections remove`** — Remove items from a collection.

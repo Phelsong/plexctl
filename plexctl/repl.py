@@ -22,13 +22,18 @@ from __future__ import annotations
 import shlex
 from typing import TYPE_CHECKING
 
-import click
 import typer
 from rich.console import Console
 from typer.main import get_command
 
 from plexctl.config import config_dir
 from plexctl.pin import record_command_run
+
+try:  # Recent Typer vendors its own click; catch the classes it raises.
+    from typer._click.core import Abort
+    from typer._click.exceptions import UsageError
+except ImportError:  # Older Typer runs on the standalone click package.
+    from click.exceptions import Abort, UsageError
 
 if TYPE_CHECKING:
     from click import Command
@@ -111,10 +116,10 @@ def _run_line(runner: Command, line: str) -> None:
         # Click raises SystemExit(0) for --help / successful commands
         # when standalone_mode is False. Ignore the exit, keep looping.
         record_command_run(args, failed=bool(exc.code))
-    except click.exceptions.UsageError as exc:
+    except UsageError as exc:
         console.print(f"[red]Usage error: {exc.message}[/red]")
         return
-    except click.exceptions.Abort:
+    except Abort:
         console.print("[red]Aborted.[/red]")
         return
     except Exception as exc:

@@ -245,6 +245,7 @@ class CollectionMetadata(BaseModel):
         key: Collection rating key.
         title: Collection name.
         smart: Whether this is a smart collection.
+        content: Filter URI for smart collections (server:// source URI).
         content_count: Number of items in the collection.
         section_key: Library section key this collection belongs to.
         section_title: Library section name this collection belongs to.
@@ -258,6 +259,7 @@ class CollectionMetadata(BaseModel):
     key: str
     title: str
     smart: bool = False
+    content: str | None = None
     content_count: int = 0
     section_key: int | str | None = None
     section_title: str | None = None

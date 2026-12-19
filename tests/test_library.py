@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from plexctl.models import CollectionInfo, CollectionMetadata, LibrarySection, MediaType
-from plexctl.services.library import LibraryService, _safe_bool, _safe_int_or
+from plexctl.services.library import LibraryService, _safe_bool, _safe_int_or, build_smart_uri
 
 # --- Section CRUD tests ---------------------------------------------------------
 
@@ -679,20 +679,67 @@ class TestCreateCollection:
         assert result.key == ""
         assert result.section_key == "3"
 
-    def test_create_collection_smart_flag(self) -> None:
-        """create_collection passes smart flag and calls correct endpoint."""
+    def test_create_collection_smart_requires_filter(self) -> None:
+        """create_collection raises ValueError for smart without a filter."""
         mock_client = MagicMock()
         mock_http = MagicMock()
-        mock_http.post.return_value = None
 
         with patch("plexctl.client.PlexHTTPClient", return_value=mock_http):
             service = LibraryService(mock_client)
-            result = service.create_collection(title="Smart Coll", section_key=1, smart=True)
+            with pytest.raises(ValueError, match="smart collection requires a filter"):
+                service.create_collection(title="Smart Coll", section_key=1, smart=True)
+
+    def test_create_collection_smart_builds_uri(self) -> None:
+        """create_collection builds a server:// filter URI from filters."""
+        mock_client = MagicMock()
+        mock_http = MagicMock()
+        mock_http.get.return_value = {"MediaContainer": {"machineIdentifier": "MID123"}}
+        mock_http.post.return_value = {
+            "MediaContainer": {
+                "Metadata": {
+                    "ratingKey": "300",
+                    "title": "Smart Coll",
+                    "smart": "1",
+                    "content": "server://MID123/com.plexapp.plugins.library/library/sections/1/all"
+                    "?includeGuids=1&type=1&title=Squishy",
+                }
+            }
+        }
+
+        with patch("plexctl.client.PlexHTTPClient", return_value=mock_http):
+            service = LibraryService(mock_client)
+            result = service.create_collection(
+                title="Smart Coll", section_key=1, smart=True, filters={"title": "Squishy"}
+            )
 
         assert result.smart is True
+        assert result.content is not None
+        assert "library/sections/1/all" in result.content
+        assert "type=1" in result.content
+        assert "title=Squishy" in result.content
         mock_http.post.assert_called_once()
         call_args = mock_http.post.call_args
-        assert "/library/sections/1/collections" in call_args[0][0]
+        assert "/library/collections" in call_args[0][0]
+        params = call_args[1]["params"]
+        assert params["smart"] == "1"
+        assert params["uri"].startswith("server://MID123/com.plexapp.plugins.library")
+        assert "library/sections/1/all" in params["uri"]
+
+    def test_create_collection_smart_uri_passthrough(self) -> None:
+        """create_collection passes an explicit uri through untouched."""
+        mock_client = MagicMock()
+        mock_http = MagicMock()
+        mock_http.get.return_value = {"MediaContainer": {"machineIdentifier": "MID123"}}
+        mock_http.post.return_value = None
+
+        uri = "server://OTHER/com.plexapp.plugins.library/library/sections/2/all?type=2"
+        with patch("plexctl.client.PlexHTTPClient", return_value=mock_http):
+            service = LibraryService(mock_client)
+            result = service.create_collection(title="Smart", section_key=2, smart=True, uri=uri)
+
+        assert result.key == ""
+        call_args = mock_http.post.call_args
+        assert call_args[1]["params"]["uri"] == uri
 
 
 class TestUpdateCollection:
@@ -931,3 +978,199 @@ class TestCollectionMetadataModel:
         )
         assert info.key == "100"
         assert info.section_title == "Movies"
+
+
+class TestBuildSmartUri:
+    """Tests for the smart-collection filter URI builder."""
+
+    def test_basic_title_filter(self) -> None:
+        uri = build_smart_uri(
+            "5", filters={"title": "Squishy"}, machine_id="MID123", fallback_type="1"
+        )
+        assert uri.startswith("server://MID123/com.plexapp.plugins.library")
+        assert "library/sections/5/all?" in uri
+        assert "includeGuids=1" in uri
+        assert "type=1" in uri
+        assert "title=Squishy" in uri
+
+    def test_sort_limit_and_lists(self) -> None:
+        uri = build_smart_uri(
+            "5",
+            filters={"collection": ["1", "2"]},
+            sort="addedAt:desc",
+            limit=20,
+            machine_id="MID123",
+        )
+        assert "sort=addedAt%3Adesc" in uri
+        assert "limit=20" in uri
+        assert "collection=1&collection=2" in uri
+
+    def test_libtype_override(self) -> None:
+        uri = build_smart_uri(
+            "5", filters={"unwatched": "1"}, libtype="episode", machine_id="MID123"
+        )
+        assert "type=4" in uri
+
+    def test_value_encoding(self) -> None:
+        uri = build_smart_uri("5", filters={"title": "Book & Film"}, machine_id="MID123")
+        assert "title=Book+%26+Film" in uri
+
+
+class TestUpdateSmartFilters:
+    """Tests for LibraryService.update_smart_filters."""
+
+    def test_update_smart_filters_puts_uri(self) -> None:
+        mock_client = MagicMock()
+        mock_http = MagicMock()
+        # First get("/") for machine id, then get collection metadata (twice)
+        mock_http.get.side_effect = [
+            {
+                "MediaContainer": {
+                    "Metadata": {
+                        "ratingKey": "400",
+                        "title": "Smart Coll",
+                        "smart": 1,
+                        "childCount": 3,
+                        "librarySectionID": 5,
+                        "librarySectionTitle": "YouTube",
+                    }
+                }
+            },
+            {
+                "MediaContainer": {
+                    "Directory": [{"key": "5", "title": "YouTube", "type": "movie"}]
+                }
+            },
+            {"MediaContainer": {"machineIdentifier": "MID123"}},
+            {
+                "MediaContainer": {
+                    "Metadata": {
+                        "ratingKey": "400",
+                        "title": "Smart Coll",
+                        "smart": 1,
+                        "childCount": 3,
+                        "librarySectionID": 5,
+                        "librarySectionTitle": "YouTube",
+                    }
+                }
+            },
+        ]
+
+        with patch("plexctl.client.PlexHTTPClient", return_value=mock_http):
+            service = LibraryService(mock_client)
+            result = service.update_smart_filters("400", filters={"title": "Squishy"})
+
+        assert result is not None
+        assert result.title == "Smart Coll"
+        mock_http.put.assert_called_once()
+        call_args = mock_http.put.call_args
+        assert call_args[0][0] == "/library/collections/400/items"
+        uri = call_args[1]["params"]["uri"]
+        assert uri.startswith("server://MID123/com.plexapp.plugins.library")
+        assert "library/sections/5/all" in uri
+        assert "type=1" in uri
+
+    def test_update_smart_filters_requires_filters(self) -> None:
+        mock_client = MagicMock()
+        mock_http = MagicMock()
+
+        with patch("plexctl.client.PlexHTTPClient", return_value=mock_http):
+            service = LibraryService(mock_client)
+            with pytest.raises(ValueError, match="At least one filter, exclusion"):
+                service.update_smart_filters("400", filters={})
+
+
+class TestCollectionTagResolution:
+    """Tests for smart-collection 'collection' filter tag-id resolution."""
+
+    def _mock_http(self) -> MagicMock:
+        mock_http = MagicMock()
+
+        def side_effect(path, params=None, **kwargs):
+            if path == "/":
+                return {"MediaContainer": {"machineIdentifier": "MID123"}}
+            if path == "/library/metadata/104194":
+                return {
+                    "MediaContainer": {
+                        "Metadata": [
+                            {
+                                "ratingKey": "104194",
+                                "title": "Bake With ME",
+                                "smart": 0,
+                                "index": 138599,
+                            }
+                        ]
+                    }
+                }
+            raise AssertionError(f"unexpected get: {path}")
+
+        mock_http.get.side_effect = side_effect
+        mock_http.post.return_value = None
+        return mock_http
+
+    def test_create_resolves_collection_rating_key_to_tag_id(self) -> None:
+        mock_http = self._mock_http()
+        with patch("plexctl.client.PlexHTTPClient", return_value=mock_http):
+            service = LibraryService(MagicMock())
+            service.create_collection(
+                title="Smart", section_key="5", smart=True, filters={"collection": "104194"}
+            )
+
+        uri = mock_http.post.call_args[1]["params"]["uri"]
+        assert "collection=138599" in uri
+        assert "collection=104194" not in uri
+
+    def test_update_resolves_collection_title_to_tag_id(self) -> None:
+        mock_http = self._mock_http()
+
+        def side_effect(path, params=None, **kwargs):
+            if path == "/":
+                return {"MediaContainer": {"machineIdentifier": "MID123"}}
+            if path.startswith("/library/metadata/400"):
+                return {
+                    "MediaContainer": {
+                        "Metadata": [
+                            {
+                                "ratingKey": "400",
+                                "title": "Smart",
+                                "smart": 1,
+                                "childCount": 1,
+                                "librarySectionID": 5,
+                                "librarySectionTitle": "YouTube",
+                            }
+                        ]
+                    }
+                }
+            if path == "/library/sections/5":
+                return {
+                    "MediaContainer": {
+                        "Directory": [{"key": "5", "title": "YouTube", "type": "movie"}]
+                    }
+                }
+            if path == "/hubs/search":
+                assert params is not None and params.get("query") == "Bake With ME"
+                return {
+                    "MediaContainer": {
+                        "Hub": [
+                            {
+                                "type": "collection",
+                                "Directory": [
+                                    {
+                                        "id": 138599,
+                                        "tag": "Bake With ME",
+                                        "filter": "collection=138599",
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                }
+            raise AssertionError(f"unexpected get: {path}")
+
+        mock_http.get.side_effect = side_effect
+        with patch("plexctl.client.PlexHTTPClient", return_value=mock_http):
+            service = LibraryService(MagicMock())
+            service.update_smart_filters("400", filters={"collection": "Bake With ME"})
+
+        uri = mock_http.put.call_args[1]["params"]["uri"]
+        assert "collection=138599" in uri
